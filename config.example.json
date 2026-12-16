@@ -1,0 +1,18 @@
+{
+  "port": 8088,
+  "title": "XIAOJU DESK",
+  "weather_city": "Beijing",
+  "pve": {
+    "host": "",
+    "port": 8006,
+    "token": ""
+  },
+  "net_targets": [
+    { "name": "DNS-CN", "host": "223.5.5.5", "port": 53 },
+    { "name": "DNS-Global", "host": "1.1.1.1", "port": 443 }
+  ],
+  "services": [
+    { "name": "XiaoJu UI", "host": "127.0.0.1", "port": 8088, "path": "/api/presence", "kind": "http" }
+  ],
+  "extra_hosts": []
+}

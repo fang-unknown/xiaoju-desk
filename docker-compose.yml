@@ -1,0 +1,12 @@
+services:
+  xiaoju-desk:
+    build: .
+    container_name: xiaoju-desk
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    environment:
+      - PORT=8088
+      - WEATHER_CITY=Beijing
+    volumes:
+      - ./config.json:/app/config.json:ro
