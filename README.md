@@ -1,36 +1,36 @@
 # XiaoJu Desk（小橘子桌面小终端）
 
-把抽屉里吃灰的旧 OLED 手机，3 分钟改成一台纯黑 `#000000` 桌面小终端。
+把抽屉里吃灰的旧 OLED 手机，3 分钟改成一台纯黑 `#000000` 桌面小终端，并支持可选升级为喊「小橘子」免手触对话的本地 AI 语音伴侣。
 
-**零第三方 Python 依赖**（只需 Python 3.9+ 标准库），不用写 App，旧手机浏览器打开即用，支持 PWA 全屏与 OLED 防烧屏像素微漂移。
+- **桌面端核心（`app.py`）**：零第三方 Python 依赖（Python 3.9+ 标准库即可跑），不用写 App，旧手机浏览器打开即用，支持 PWA 全屏与 OLED 防烧屏像素微漂移。
+- **免手触语音模块（`voice/`）**：本地唤醒词（`sherpa-onnx`）+ 本地秒转文字（`SenseVoice-Small int8`）+ 免费语音播报（`edge-tts`），只需填入一个你自己的大模型 API Key（DeepSeek / 豆包 / 通义千问 / OpenAI 兼容接口）即可开口聊，支持**电脑麦克风**与 **Android 旧手机麦克风（`scrcpy`）**双模式。
 
 ## 系统框架与能力边界
 
 ![XiaoJu Desk 架构总览](./assets/architecture.svg)
 
-项目采用**「展示层 + 零依赖核心服务 + HTTP 扩展层」**的三层解耦设计：
+项目采用**「展示层 + 零依赖核心服务 + 语音与扩展层」**的解耦设计：
 
 - **01 · 显示终端层（旧手机）**：不安装任何原生 App，通过局域网浏览器「添加到主屏幕」以纯黑 `#000000` PWA 全屏运行，所有动效由 HTML5 Canvas 实时渲染。
-- **02 · 开源核心服务（`app.py`，本仓库主体）**：单文件纯 Python 标准库服务，负责提供 Canvas 前端、跨平台本机硬件监控、实时天气与网络/服务探针，并对外暴露一组标准 HTTP API。
-- **03 · 进阶扩展层（按需自接，未打包进本仓库）**：语音伴侣、私有曲库、多机音频桥接等重度依赖个人硬件环境和大体积模型的能力，通过 `POST /api/*` 与核心服务解耦通信。
+- **02 · 开源核心服务（`app.py`，本仓库主体）**：单文件纯 Python 标准库服务，负责 Canvas 前端、跨平台本机监控、实时天气与服务探针，并对外提供标准 HTTP API。
+- **03A · 免手触语音模块（`voice/`，本仓库内置）**：运行在电脑后台，监听「小橘子」唤醒词，本地转写并调用你自己的大模型 API，语音播报的同时将动画与字幕同步到旧手机。
+- **03B · 私有环境扩展（未打包进本仓库）**：强绑定个人多机硬件拓扑和私有内网服务的能力，已彻底剥离，但保留标准 HTTP 接口供按需自接。
 
 ## 开源包含 vs. 未包含内容说明
 
-很多朋友看完演示视频会关心「为什么里面没有本地语音唤醒 / 双机共享麦克风 / Navidrome 自动续播」，这里把本仓库的边界提前说明清楚，避免大家踩坑：
-
 | 模块 | 本仓库状态 | 说明与接入方式 |
 | :--- | :--- | :--- |
-| **纯黑 OLED 发光猫眼待机** | ✅ 已包含（开箱即用） | 支持大范围微漂移防烧屏、双击按需前置摄像头追脸（25 秒自动关闭降温）。 |
-| **一镜到底像素小猫 & 实时天气营地** | ✅ 已包含（开箱即用） | 点击或定时触发小猫拉出主屏；自动同步昼夜与当地天气（雨撑红伞 / 雪生篝火 / 摸猫飘爱心）。 |
-| **本机实时监控 & 自定义服务探针** | ✅ 已包含（开箱即用） | 零依赖采集 macOS / Linux / Windows 的 CPU、内存、磁盘、运行时间与网络延迟；支持 `config.json` 选配 Proxmox VE 与局域网服务。 |
-| **音乐舞台 / 语音舞台 / 喝水提醒 UI** | ✅ 已包含（开箱即用） | 纯黑 Canvas 舞台界面、18 根频谱柱、滚动歌词、小猫张嘴字幕动画与网页端 60 分钟久坐提醒均已内置，支持 URL 参数一键预览。 |
-| **免手触语音唤醒与 AI 对话引擎** | ❌ 未包含（预留接口） | 演示视频中的「喊一声小橘子免手触聊天」依赖电脑后台常驻进程（`sherpa-onnx` 唤醒词模型 + `SenseVoice` 本地 ASR + 个人大模型 API + Function Calling + TTS）。因涉及数百 MB 模型权重、系统麦克风权限与个人私有工具绑定，不打包进零依赖版。你可用任意语言编写语音脚本并推送至 `POST /api/voice_state` 即可点亮同款语音舞台。 |
-| **跨 Mac/Windows 一麦多用与在座融合** | ❌ 未包含（预留接口） | 演示环境使用了 `scrcpy + ffmpeg + BlackHole + VB-CABLE` 将旧手机麦克风同时分流给多台电脑，并融合双机键鼠空闲状态控制屏幕全黑休眠。因强绑定个人硬件拓扑，不纳入开源；如需联动可自行定时向 `POST /api/presence` 上报空闲秒数。 |
-| **私有 NAS 媒体库 & 个人知识库联动** | ❌ 未包含（预留接口） | Navidrome 无损曲库直连、Jellyfin 数据库检索、Home Assistant 与 Obsidian 个人笔记同步涉及私密内网路径与鉴权信息，已彻底剥离。你可通过 `POST /api/music_state` 与 `/api/music_cover` 接入自己的音乐播放器（如 Navidrome / Apple Music / Spotify）。 |
+| **纯黑 OLED 发光猫眼待机** | ✅ 已包含 | 支持大范围微漂移防烧屏、双击按需前置摄像头追脸（25 秒自动关闭降温）。 |
+| **一镜到底像素小猫 & 实时天气营地** | ✅ 已包含 | 点击或定时触发小猫拉出主屏；自动同步昼夜与当地天气（雨撑红伞 / 雪生篝火 / 摸猫飘爱心）。 |
+| **本机实时监控 & 自定义服务探针** | ✅ 已包含 | 零依赖采集 macOS / Linux / Windows 的 CPU、内存、磁盘、运行时间与网络延迟；支持 `config.json` 选配 Proxmox VE 与局域网服务。 |
+| **免手触语音唤醒与 AI 对话（`voice/`）** | ✅ 已包含 | 开源 `sherpa-onnx` 唤醒词 + `SenseVoice` 本地 ASR + `edge-tts` 播报 + 6 秒免唤醒追问 + 通用查状态/语音定时工具；支持电脑麦与 Android `scrcpy` 手机麦双模式，只需填一个自己的大模型 API Key。 |
+| **音乐舞台 / 喝水提醒 UI** | ✅ 已包含 | 纯黑音乐舞台（18 根频谱柱 + 滚动歌词 + 触控切歌）与网页端 60 分钟喝水提醒均已内置，支持 URL 参数一键预览。 |
+| **跨 Mac/Windows 一麦多用与在座融合** | ❌ 未包含（预留接口） | 演示环境使用了 `BlackHole + VB-CABLE` 将旧手机麦克风同时分流给 Mac/Windows 并融合双机键鼠空闲状态控制全黑休眠。因强绑定个人多机硬件拓扑，不纳入开源；可自行向 `POST /api/presence` 上报空闲秒数。 |
+| **私有 NAS 媒体库 & 个人知识库联动** | ❌ 未包含（预留接口） | Navidrome 无损曲库直连、Jellyfin 数据库检索、Home Assistant 智能家居与 Obsidian 个人笔记同步涉及私密内网路径与鉴权信息，已彻底剥离；可通过 `POST /api/music_state`、`/api/music_cover` 或在 `voice/assistant.py` 中添加自定义工具自行接入。 |
 
-## 3 分钟极速上手
+## 第一部分：3 分钟跑通桌面小终端（零依赖）
 
-### 方式一：Python 直接运行（推荐，零依赖）
+### 方式一：Python 直接运行（推荐）
 
 ```bash
 git clone git@github.com:fang-unknown/xiaoju-desk.git
@@ -53,7 +53,54 @@ docker compose up -d
 1. 让旧手机和电脑连在同一个 Wi-Fi 下。
 2. 用旧手机浏览器（推荐 Chrome / Edge / Via）打开终端里显示的 `Phone URL`。
 3. 在浏览器菜单中选择 **「添加到主屏幕」**，再从桌面新生成的图标打开，即可进入无地址栏全屏模式（支持自动横屏）。
-4. 建议在手机系统设置中开启 **充电时保持屏幕常亮**（开发者选项 → 不锁定屏幕），搭配支架和充电线放桌角即可。
+4. 建议在手机系统设置中开启 **充电时保持屏幕常亮**（开发者选项 → 不锁定屏幕），搭配支架放桌角即可。
+
+## 第二部分：3 步开启免手触语音唤醒（喊「小橘子」）
+
+如果你希望像演示视频一样直接开口喊「小橘子」对话（并在旧手机上同步显示纯黑语音舞台和字幕），只需额外跑以下三步：
+
+### 1. 安装语音依赖并下载开源模型（一次性）
+
+```bash
+pip install -r voice/requirements.txt
+python3 voice/download_models.py
+```
+
+> 国内网络如果下载 GitHub Release 较慢，可加镜像前缀：`GITHUB_MIRROR=<镜像前缀> python3 voice/download_models.py`
+
+### 2. 填入你自己的大模型 API Key
+
+编辑 `config.json` 中的 `voice` 字段（支持任何 OpenAI 兼容接口，如 DeepSeek / 豆包 / 通义千问 / OpenAI）：
+
+```json
+"voice": {
+  "input_mode": "mic",
+  "api_host": "api.deepseek.com",
+  "api_path": "/v1/chat/completions",
+  "api_key": "sk-你的密钥",
+  "model": "deepseek-chat",
+  "tts_voice": "zh-CN-XiaoxiaoNeural"
+}
+```
+
+### 3. 启动语音伴侣（两种麦克风模式任选）
+
+- **模式 A：默认使用电脑自带/外接麦克风（MacBook / 笔记本 / 带麦台式机，Android 和 iPhone 旧手机都通用）**
+  ```bash
+  python3 voice/assistant.py
+  ```
+- **模式 B：用旧 Android 手机当 24 小时桌面麦克风（适合 Mac mini 等无自带麦克风主机）**
+  1. 给 Android 旧手机开启「USB 调试」并插上电脑数据线，安装 `scrcpy` 与 `ffmpeg`。
+  2. 先在一个终端把手机麦克风拉成 16kHz PCM 流推给本机 UDP `18092`：
+     ```bash
+     scrcpy --no-video --audio-source=mic --audio-codec=raw --record-format=wav --record=- | ffmpeg -f wav -i pipe:0 -ar 16000 -ac 1 -f s16le udp://127.0.0.1:18092
+     ```
+  3. 另一个终端以 `udp` 模式启动语音助手：
+     ```bash
+     python3 voice/assistant.py --input udp
+     ```
+
+启动后直接对着麦克风喊 **「小橘子」**，听到清脆提示音即可开口提问；说完一次后自带 6 秒免唤醒连续追问窗口。想换唤醒词可直接编辑 `voice/keywords_xiaoju.txt`。
 
 ## 一键体验所有特效（URL 预览参数）
 
@@ -68,8 +115,6 @@ docker compose up -d
 - `?demo=voice`：预览小橘子语音对话舞台
 
 ## 进阶接入协议（HTTP API）
-
-你可以用任何语言（Python / Node / 快捷指令 / Home Assistant）向 `app.py` 推送状态，将你自己的音乐播放器、语音助手或键鼠监测脚本无缝接入旧手机屏幕：
 
 | 接口 | 方法 | 请求体 / 用途说明 |
 | :--- | :--- | :--- |

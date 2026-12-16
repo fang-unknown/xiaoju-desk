@@ -14,5 +14,17 @@
   "services": [
     { "name": "XiaoJu UI", "host": "127.0.0.1", "port": 8088, "path": "/api/presence", "kind": "http" }
   ],
-  "extra_hosts": []
+  "extra_hosts": [],
+  "voice": {
+    "input_mode": "mic",
+    "udp_port": 18092,
+    "dash_host": "127.0.0.1",
+    "dash_port": 8088,
+    "api_host": "api.deepseek.com",
+    "api_path": "/v1/chat/completions",
+    "api_key": "",
+    "model": "deepseek-chat",
+    "tts_voice": "zh-CN-XiaoxiaoNeural",
+    "wake_sound": true
+  }
 }
