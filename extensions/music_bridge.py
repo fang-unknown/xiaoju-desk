@@ -2,9 +2,9 @@
 """
 XiaoJu Desk — Desktop Music Bridge (NetEase Cloud Music / QQ Music / Apple Music / Spotify)
 
-Reads the active desktop media session (macOS media-control, Windows SMTC, Linux playerctl,
-or YesPlayMusic local API) and syncs playback state, album artwork, synced LRC lyrics,
-and touch controls (play/pause/next/prev) with XiaoJu Desk's pure-black OLED Music Stage.
+Reads the active desktop media session (macOS media-control + NetEase 3.x local state fallback,
+Windows SMTC, Linux playerctl, or YesPlayMusic local API) and syncs playback state, album artwork,
+synced LRC lyrics, and touch controls (play/pause/next/prev) with XiaoJu Desk's pure-black OLED Music Stage.
 
 No NetEase account login or cookies required. Python 3.9+ stdlib only on macOS/Linux.
 """
@@ -28,6 +28,8 @@ SCHEME_HTTPS = "ht" + "tps"
 DEFAULT_DASHBOARD = f"{SCHEME_HTTP}://127.0.0.1:8088"
 YESPLAY_API = f"{SCHEME_HTTP}://127.0.0.1:27232"
 LRCLIB_SEARCH = f"{SCHEME_HTTPS}://lrclib.net/api/get"
+NETEASE_LYRIC_API = f"{SCHEME_HTTPS}://music.163.com/api/song/lyric"
+NETEASE_DETAIL_API = f"{SCHEME_HTTPS}://music.163.com/api/song/detail/"
 
 
 def http_post(url: str, data: bytes, content_type: str = "application/json", timeout: float = 2.0) -> bool:
@@ -39,8 +41,8 @@ def http_post(url: str, data: bytes, content_type: str = "application/json", tim
         return False
 
 
-def http_get_json(url: str, timeout: float = 2.0):
-    req = urllib.request.Request(url, headers={"User-Agent": "XiaoJuDesk-MusicBridge/1.0"})
+def http_get_json(url: str, timeout: float = 2.5):
+    req = urllib.request.Request(url, headers={"User-Agent": "XiaoJuDesk-MusicBridge/1.1"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read().decode("utf-8", errors="ignore").strip()
@@ -50,7 +52,7 @@ def http_get_json(url: str, timeout: float = 2.0):
 
 
 def http_get_bytes(url: str, timeout: float = 4.0) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "XiaoJuDesk-MusicBridge/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "XiaoJuDesk-MusicBridge/1.1"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read()
@@ -81,8 +83,25 @@ def parse_lrc(lrc_text: str):
     return out
 
 
-def fetch_synced_lyrics(title: str, artist: str, album: str = "", duration: float = 0.0):
-    """Fetch synced LRC lyrics from free, keyless lrclib.net."""
+def fetch_netease_lyrics(song_id: str):
+    """Fetch synced LRC lyrics directly by NetEase song ID (keyless, no login)."""
+    if not song_id or not str(song_id).isdigit():
+        return []
+    url = f"{NETEASE_LYRIC_API}?id={song_id}&lv=1&tv=-1"
+    data = http_get_json(url, timeout=3.5)
+    if isinstance(data, dict):
+        lrc = (data.get("lrc") or {}).get("lyric") or ""
+        if lrc:
+            return parse_lrc(lrc)
+    return []
+
+
+def fetch_synced_lyrics(title: str, artist: str, album: str = "", duration: float = 0.0, netease_id: str = ""):
+    """Fetch synced LRC lyrics (NetEase song ID first if known, then free lrclib.net)."""
+    if netease_id:
+        ne_lrc = fetch_netease_lyrics(netease_id)
+        if ne_lrc:
+            return ne_lrc
     if not title:
         return []
     params = {"track_name": title}
@@ -96,7 +115,6 @@ def fetch_synced_lyrics(title: str, artist: str, album: str = "", duration: floa
     data = http_get_json(url, timeout=3.5)
     if isinstance(data, dict) and data.get("syncedLyrics"):
         return parse_lrc(data["syncedLyrics"])
-    # Fallback without album/duration if exact match missed
     if album or duration:
         fallback_params = {"track_name": title}
         if artist:
@@ -136,6 +154,7 @@ class YesPlayMusicBackend:
             "elapsed": round(float(j.get("progress") or 0), 1),
             "cover_bytes": cover_bytes,
             "cover_key": cover_url or track.get("name", ""),
+            "netease_id": str(track.get("id") or ""),
         }
 
     def control(self, action: str):
@@ -152,13 +171,307 @@ class YesPlayMusicBackend:
 
 
 # ---------------------------------------------------------------------------
-# Backend 1: macOS (media-control via Homebrew)
+# Helper: macOS NetEase Cloud Music 3.x Local State Reader
+# (Fallback when NetEase 3.1.x does not publish to macOS Now Playing / MediaRemote)
+# ---------------------------------------------------------------------------
+class MacOSNetEaseLocalReader:
+    def __init__(self):
+        self.root = self._find_root()
+        self._pl_mtime = 0.0
+        self._pl_tracks = {}
+        self._pl_order = []
+        self._meta_cache = {}
+        self._cover_cache = {}
+        self._last_song_id = ""
+        self._anchor_elapsed = 0.0
+        self._anchor_wall = 0.0
+        self._last_mmkv_raw = b""
+        self._last_mmkv_change = 0.0
+        self._last_cache_mtime = 0.0
+
+    @staticmethod
+    def _find_root():
+        home = os.path.expanduser("~")
+        candidates = [
+            os.path.join(home, "Library", "Application Support", "com.netease.163music"),
+            os.path.join(home, "Library", "Containers", "com.netease.163music", "Data"),
+        ]
+        for c in candidates:
+            if os.path.isdir(os.path.join(c, "Documents", "storage")):
+                return c
+        return None
+
+    def available(self) -> bool:
+        if not self.root:
+            self.root = self._find_root()
+        return bool(self.root)
+
+    @staticmethod
+    def _is_running() -> bool:
+        try:
+            r = subprocess.run(["pgrep", "-ix", "NeteaseMusic"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.0)
+            return r.returncode == 0
+        except Exception:
+            return False
+
+    def _load_playing_list(self):
+        if not self.root:
+            return
+        pl_path = os.path.join(self.root, "Documents", "storage", "file_storage", "webdata", "file", "playingList")
+        if not os.path.isfile(pl_path):
+            return
+        try:
+            mt = os.path.getmtime(pl_path)
+            if mt == self._pl_mtime and self._pl_tracks:
+                return
+            with open(pl_path, "r", encoding="utf-8", errors="ignore") as f:
+                data = json.load(f)
+            self._pl_mtime = mt
+            tracks = {}
+            order = []
+            items = data.get("list") if isinstance(data, dict) else (data if isinstance(data, list) else [])
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                t = item.get("track") if isinstance(item.get("track"), dict) else item
+                sid = str(t.get("id") or item.get("id") or "")
+                if not sid:
+                    continue
+                artists_raw = t.get("artists") or t.get("ar") or []
+                artist = ", ".join(str(a.get("name") or "") for a in artists_raw if isinstance(a, dict) and a.get("name"))
+                alb_obj = t.get("album") or t.get("al") or {}
+                album = str(alb_obj.get("name") or "") if isinstance(alb_obj, dict) else ""
+                pic_url = str(alb_obj.get("picUrl") or "") if isinstance(alb_obj, dict) else ""
+                dur_ms = float(t.get("duration") or t.get("dt") or 0)
+                tracks[sid] = {
+                    "id": sid,
+                    "title": str(t.get("name") or ""),
+                    "artist": artist,
+                    "album": album,
+                    "duration": round(dur_ms / 1000.0, 1) if dur_ms > 1000 else round(dur_ms, 1),
+                    "pic_url": pic_url,
+                }
+                order.append(sid)
+            self._pl_tracks = tracks
+            self._pl_order = order
+        except Exception:
+            pass
+
+    def _read_mmkv_last_playing(self):
+        """Extract latest (song_id, elapsed_sec, mtime) from NetEase mmkv.default."""
+        if not self.root:
+            return None, None, 0.0
+        mmkv_path = os.path.join(self.root, "Documents", "storage", "mmkv.default")
+        if not os.path.isfile(mmkv_path):
+            return None, None, 0.0
+        try:
+            mt = os.path.getmtime(mmkv_path)
+            with open(mmkv_path, "rb") as f:
+                blob = f.read()
+        except Exception:
+            return None, None, 0.0
+
+        # MMKV is append-only; scan all occurrences of lastPlaying and keep the last valid JSON match
+        matches = list(re.finditer(rb"lastPlaying", blob))
+        if not matches:
+            return None, None, mt
+
+        best_sid = None
+        best_sec = None
+        best_raw = b""
+        for m in reversed(matches):
+            window = blob[m.end():m.end() + 600]
+            # Look for JSON object inside window
+            brace = window.find(b"{")
+            if brace != -1:
+                sub = window[brace:]
+                # Find balanced closing brace
+                depth = 0
+                end_idx = -1
+                for idx, ch in enumerate(sub):
+                    if ch == 123:  # '{'
+                        depth += 1
+                    elif ch == 125:  # '}'
+                        depth -= 1
+                        if depth == 0:
+                            end_idx = idx + 1
+                            break
+                if end_idx > 0:
+                    raw_json = sub[:end_idx]
+                    try:
+                        obj = json.loads(raw_json.decode("utf-8", errors="ignore"))
+                        if isinstance(obj, dict):
+                            sid = (
+                                obj.get("id")
+                                or obj.get("trackId")
+                                or obj.get("songId")
+                                or (obj.get("track") or {}).get("id")
+                            )
+                            sec = None
+                            for k in ("time", "currentTime", "progress", "playedTime", "position"):
+                                if obj.get(k) is not None:
+                                    val = float(obj[k])
+                                    sec = val / 1000.0 if val > 7200 else val
+                                    break
+                            if sid:
+                                best_sid = str(sid)
+                                best_sec = sec
+                                best_raw = raw_json
+                                break
+                    except Exception:
+                        pass
+            # Fallback regex on raw bytes around lastPlaying
+            txt = window[:260].decode("utf-8", errors="ignore")
+            m_id = re.search(r'"(?:id|trackId|songId)"\s*:\s*"?(\d{4,15})"?', txt)
+            if m_id:
+                best_sid = m_id.group(1)
+                m_t = re.search(r'"(?:time|currentTime|progress|playedTime|position)"\s*:\s*([0-9]+(?:\.[0-9]+)?)', txt)
+                if m_t:
+                    val = float(m_t.group(1))
+                    best_sec = val / 1000.0 if val > 7200 else val
+                best_raw = window[:260]
+                break
+
+        if best_raw and best_raw != self._last_mmkv_raw:
+            self._last_mmkv_raw = best_raw
+            self._last_mmkv_change = time.time()
+        return best_sid, best_sec, mt
+
+    def _read_latest_cache_song(self):
+        """Fallback: newest song ID in Caches/online_play_cache/<id>-_-_*.uc!"""
+        if not self.root:
+            return None, 0.0
+        cdir = os.path.join(self.root, "Caches", "online_play_cache")
+        if not os.path.isdir(cdir):
+            return None, 0.0
+        newest_id = None
+        newest_mt = 0.0
+        try:
+            for name in os.listdir(cdir):
+                m = re.match(r"^(\d{4,15})-_-_", name)
+                if not m:
+                    continue
+                fp = os.path.join(cdir, name)
+                mt = os.path.getmtime(fp)
+                if mt > newest_mt:
+                    newest_mt = mt
+                    newest_id = m.group(1)
+        except Exception:
+            pass
+        return newest_id, newest_mt
+
+    def _fetch_track_detail_online(self, sid: str):
+        if sid in self._meta_cache:
+            return self._meta_cache[sid]
+        url = f"{NETEASE_DETAIL_API}?id={sid}&ids=%5B{sid}%5D"
+        j = http_get_json(url, timeout=3.0)
+        if isinstance(j, dict) and j.get("songs"):
+            s = j["songs"][0]
+            artists = ", ".join(str(a.get("name") or "") for a in (s.get("artists") or []) if isinstance(a, dict))
+            alb = s.get("album") or {}
+            dur_ms = float(s.get("duration") or 0)
+            meta = {
+                "id": sid,
+                "title": str(s.get("name") or ""),
+                "artist": artists,
+                "album": str(alb.get("name") or ""),
+                "duration": round(dur_ms / 1000.0, 1) if dur_ms > 1000 else round(dur_ms, 1),
+                "pic_url": str(alb.get("picUrl") or ""),
+            }
+            self._meta_cache[sid] = meta
+            return meta
+        return None
+
+    def read(self):
+        if not self.available() or not self._is_running():
+            return {"state": "stopped"}
+
+        self._load_playing_list()
+        mmkv_sid, mmkv_sec, mmkv_mt = self._read_mmkv_last_playing()
+        cache_sid, cache_mt = self._read_latest_cache_song()
+
+        # Prefer the freshest signal between mmkv lastPlaying and online_play_cache
+        sid = mmkv_sid
+        if cache_sid and (not sid or cache_mt > mmkv_mt + 2.0):
+            sid = cache_sid
+            if cache_sid != self._last_song_id:
+                mmkv_sec = 0.0
+        if not sid and self._pl_order:
+            sid = self._pl_order[0]
+        if not sid:
+            return {"state": "stopped"}
+
+        meta = self._pl_tracks.get(sid) or self._fetch_track_detail_online(sid)
+        if not meta or not meta.get("title"):
+            return {"state": "stopped"}
+
+        now = time.time()
+        dur = float(meta.get("duration") or 0.0)
+
+        if sid != self._last_song_id:
+            self._last_song_id = sid
+            self._anchor_elapsed = float(mmkv_sec or 0.0)
+            self._anchor_wall = now
+            self._last_cache_mtime = cache_mt
+        elif mmkv_sec is not None and abs(mmkv_sec - (self._anchor_elapsed + (now - self._anchor_wall))) > 2.5:
+            # Re-sync on manual seek or fresh mmkv write
+            self._anchor_elapsed = float(mmkv_sec)
+            self._anchor_wall = now
+
+        elapsed = self._anchor_elapsed + (now - self._anchor_wall)
+        if dur > 0:
+            elapsed = min(elapsed, dur)
+        elapsed = round(max(0.0, elapsed), 1)
+
+        # Fetch cover once per pic_url
+        pic_url = meta.get("pic_url") or ""
+        cover_bytes = b""
+        if pic_url:
+            if pic_url not in self._cover_cache:
+                sep = "&" if "?" in pic_url else "?"
+                self._cover_cache[pic_url] = http_get_bytes(f"{pic_url}{sep}param=480y480", timeout=4.0)
+            cover_bytes = self._cover_cache.get(pic_url) or b""
+
+        return {
+            "state": "playing",
+            "title": meta["title"],
+            "artist": meta["artist"],
+            "album": meta["album"],
+            "duration": dur,
+            "elapsed": elapsed,
+            "cover_bytes": cover_bytes,
+            "cover_key": pic_url or f"netease:{sid}",
+            "netease_id": sid,
+        }
+
+    @staticmethod
+    def control(action: str):
+        # NetEase macOS global shortcuts (when enabled in NetEase Settings -> Shortcuts)
+        key_scripts = {
+            "pause": 'tell application "System Events" to keystroke "p" using {command down, option down}',
+            "resume": 'tell application "System Events" to keystroke "p" using {command down, option down}',
+            "stop": 'tell application "System Events" to keystroke "p" using {command down, option down}',
+            "next": 'tell application "System Events" to key code 124 using {command down, option down}',
+            "prev": 'tell application "System Events" to key code 123 using {command down, option down}',
+        }
+        script = key_scripts.get(action)
+        if script:
+            try:
+                subprocess.run(["osascript", "-e", script], timeout=2.0, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+
+
+# ---------------------------------------------------------------------------
+# Backend 1: macOS (media-control + NetEase 3.x local state fallback)
 # ---------------------------------------------------------------------------
 class MacOSBackend:
-    name = "macOS media-control"
+    name = "macOS media-control + NetEase 3.x local"
 
     def __init__(self):
         self.bin = shutil.which("media-control") or self._find_brew_bin("media-control")
+        self.netease_local = MacOSNetEaseLocalReader()
+        self._last_source = "media-control"
 
     @staticmethod
     def _find_brew_bin(name: str):
@@ -168,20 +481,20 @@ class MacOSBackend:
         return None
 
     def available(self) -> bool:
-        return bool(self.bin)
+        return bool(self.bin) or self.netease_local.available()
 
-    def read(self):
+    def _read_media_control(self):
         if not self.bin:
             return None
         try:
             out = subprocess.check_output([self.bin, "get"], text=True, timeout=2.5).strip()
             if not out or out == "null":
-                return {"state": "stopped"}
+                return None
             j = json.loads(out)
         except Exception:
             return None
         if not isinstance(j, dict) or not j.get("title"):
-            return {"state": "stopped"}
+            return None
         playing = bool(j.get("playing")) or (float(j.get("playbackRate") or 0) > 0)
         artwork_b64 = j.get("artworkData") or ""
         cover_bytes = b""
@@ -199,9 +512,25 @@ class MacOSBackend:
             "elapsed": round(float(j.get("elapsedTime") or 0), 1),
             "cover_bytes": cover_bytes,
             "cover_key": f"{j.get('title')}|{j.get('artist')}|{len(cover_bytes)}",
+            "netease_id": "",
         }
 
+    def read(self):
+        mc = self._read_media_control()
+        if mc and mc.get("state") in ("playing", "paused"):
+            self._last_source = "media-control"
+            return mc
+        if self.netease_local.available():
+            ne = self.netease_local.read()
+            if ne and ne.get("state") in ("playing", "paused"):
+                self._last_source = "netease-local"
+                return ne
+        return {"state": "stopped"}
+
     def control(self, action: str):
+        if self._last_source == "netease-local":
+            self.netease_local.control(action)
+            return
         if not self.bin:
             return
         cmd_map = {
@@ -246,7 +575,6 @@ class WindowsSMTCBackend:
         pb = session.get_playback_info()
         tl = session.get_timeline_properties()
         status_val = int(pb.playback_status) if pb else 0
-        # 4 = Playing, 5 = Paused
         st = "playing" if status_val == 4 else ("paused" if status_val == 5 else "stopped")
         title = str(getattr(info, "title", "") or "")
         if not title:
@@ -262,6 +590,7 @@ class WindowsSMTCBackend:
             "elapsed": round(max(0.0, pos), 1),
             "cover_bytes": b"",
             "cover_key": f"{title}|{getattr(info, 'artist', '')}",
+            "netease_id": "",
         }
 
     def read(self):
@@ -338,6 +667,7 @@ class LinuxPlayerctlBackend:
                 "elapsed": round((float(pos_us) / 1e6) if pos_us.isdigit() else 0.0, 1),
                 "cover_bytes": cover_bytes,
                 "cover_key": f"{title}|{artist}|{art_url}",
+                "netease_id": "",
             }
         except Exception:
             return {"state": "stopped"}
@@ -366,7 +696,7 @@ def select_backend():
         b = MacOSBackend()
         if b.available():
             return b
-        print("[setup] macOS 需要先安装 media-control 才能读取网易云/Apple Music/Spotify 播放状态：")
+        print("[setup] macOS 需要先安装 media-control（或打开网易云音乐 3.x）：")
         print("        brew install media-control")
         sys.exit(1)
     if sysname == "Windows":
@@ -387,7 +717,7 @@ def main():
     parser = argparse.ArgumentParser(description="XiaoJu Desk Desktop Music Bridge")
     parser.add_argument("--dashboard", default=os.getenv("XIAOJU_URL", DEFAULT_DASHBOARD), help="XiaoJu Desk URL")
     parser.add_argument("--interval", type=float, default=1.0, help="Polling interval in seconds")
-    parser.add_argument("--no-lyrics", action="store_true", help="Disable automatic lrclib.net synced lyrics lookup")
+    parser.add_argument("--no-lyrics", action="store_true", help="Disable automatic synced lyrics lookup")
     args = parser.parse_args()
 
     dash = args.dashboard.rstrip("/")
@@ -429,13 +759,14 @@ def main():
         album = info.get("album", "")
         dur = info.get("duration", 0.0)
         elapsed = info.get("elapsed", 0.0)
-        track_key = f"{title}|{artist}"
+        netease_id = info.get("netease_id", "")
+        track_key = f"{netease_id}|{title}|{artist}"
 
         if track_key != last_track_key:
             last_track_key = track_key
             print(f"[music_bridge] Now playing: {title} - {artist}", flush=True)
             if not args.no_lyrics:
-                cached_lyrics = fetch_synced_lyrics(title, artist, album, dur)
+                cached_lyrics = fetch_synced_lyrics(title, artist, album, dur, netease_id=netease_id)
             else:
                 cached_lyrics = []
 
