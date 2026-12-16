@@ -5,3 +5,5 @@ config.json
 .env
 .venv/
 models/
+
+video_build_p04/

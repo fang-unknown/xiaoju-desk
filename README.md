@@ -24,7 +24,7 @@
 | **一镜到底像素小猫 & 实时天气营地** | ✅ 已包含 | 点击或定时触发小猫拉出主屏；自动同步昼夜与当地天气（雨撑红伞 / 雪生篝火 / 摸猫飘爱心）。 |
 | **本机实时监控 & 自定义服务探针** | ✅ 已包含 | 零依赖采集 macOS / Linux / Windows 的 CPU、内存、磁盘、运行时间与网络延迟；支持 `config.json` 选配 Proxmox VE 与局域网服务。 |
 | **免手触语音唤醒与 AI 对话（`voice/`）** | ✅ 已包含 | 开源 `sherpa-onnx` 唤醒词 + `SenseVoice` 本地 ASR + `edge-tts` 播报 + 6 秒免唤醒追问 + 通用查状态/语音定时工具；支持电脑麦与 Android `scrcpy` 手机麦双模式，只需填一个自己的大模型 API Key。 |
-| **音乐舞台 / 喝水提醒 UI** | ✅ 已包含 | 纯黑音乐舞台（18 根频谱柱 + 滚动歌词 + 触控切歌）与网页端 60 分钟喝水提醒均已内置，支持 URL 参数一键预览。 |
+| **网易云 / 桌面音乐同步桥接（`extensions/`）** | ✅ 已包含 | 纯黑音乐舞台（18 根频谱柱 + 滚动歌词 + 触控切歌）内置跨平台桥接脚本 `extensions/music_bridge.py`，免登录免 Cookie，电脑开网易云 / QQ 音乐 / Apple Music / Spotify 即自动同步到旧手机。 |
 | **跨 Mac/Windows 一麦多用与在座融合** | ❌ 未包含（预留接口） | 演示环境使用了 `BlackHole + VB-CABLE` 将旧手机麦克风同时分流给 Mac/Windows 并融合双机键鼠空闲状态控制全黑休眠。因强绑定个人多机硬件拓扑，不纳入开源；可自行向 `POST /api/presence` 上报空闲秒数。 |
 | **私有 NAS 媒体库 & 个人知识库联动** | ❌ 未包含（预留接口） | Navidrome 无损曲库直连、Jellyfin 数据库检索、Home Assistant 智能家居与 Obsidian 个人笔记同步涉及私密内网路径与鉴权信息，已彻底剥离；可通过 `POST /api/music_state`、`/api/music_cover` 或在 `voice/assistant.py` 中添加自定义工具自行接入。 |
 
@@ -101,6 +101,27 @@ python3 voice/download_models.py
      ```
 
 启动后直接对着麦克风喊 **「小橘子」**，听到清脆提示音即可开口提问；说完一次后自带 6 秒免唤醒连续追问窗口。想换唤醒词可直接编辑 `voice/keywords_xiaoju.txt`。
+
+## 第三部分：1 分钟接入网易云音乐（同步封面、歌词与触控切歌）
+
+无需登录网易云账号、无需抓 Cookie，电脑上照常打开官方网易云音乐客户端（同时兼容 QQ 音乐、Apple Music、Spotify 及 YesPlayMusic），跑起内置桥接脚本即可把旧手机变成纯黑 OLED 音乐舞台：
+
+### 1. 按系统安装一次媒体读取组件
+
+- **macOS**：`brew install media-control`
+- **Windows**：`pip install winrt-Windows.Media.Control`
+- **Linux**：`sudo apt install playerctl`
+
+### 2. 启动桥接脚本
+
+```bash
+python3 extensions/music_bridge.py
+```
+
+- 打开电脑上的网易云音乐放歌，旧手机自动切入纯黑音乐舞台，同步歌名、歌手、专辑封面、实时进度与 18 根律动频谱。
+- 切歌时自动通过免费免 Key 的 `lrclib.net` 拉取时间轴歌词并推送到手机顶部滚动显示（如不需要可加 `--no-lyrics`）。
+- 直接点击旧手机屏幕上的暂停、上一首、下一首按钮，可反向控制电脑切歌。
+- 如果你在电脑上使用开源第三方网易云客户端 **YesPlayMusic**，脚本会自动检测其本地 `27232` 端口直连。
 
 ## 一键体验所有特效（URL 预览参数）
 
