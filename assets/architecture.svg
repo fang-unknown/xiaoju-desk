@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680">
+  <defs>
+    <style>
+      .bg { fill: #07090C; }
+      .panel-oss { fill: #0E131A; stroke: #29E3FF; stroke-width: 1.5; }
+      .panel-ext { fill: #0E1117; stroke: #FF8A3D; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .panel-dev { fill: #0B0F14; stroke: #34D399; stroke-width: 1.5; }
+      .card { fill: #141B24; stroke: #243040; stroke-width: 1; }
+      .card-ext { fill: #161820; stroke: #342A24; stroke-width: 1; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Display", sans-serif; font-size: 24px; font-weight: 700; fill: #F8FAFC; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 13px; fill: #94A3B8; }
+      .sec-title { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.5px; }
+      .item-title { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 13px; font-weight: 600; fill: #F1F5F9; }
+      .item-desc { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 11px; fill: #94A3B8; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace; font-size: 11px; }
+      .badge-text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 10px; font-weight: 600; }
+    </style>
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#29E3FF"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FF8A3D"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect class="bg" width="1200" height="680" rx="16"/>
+
+  <!-- Subtle Grid Dots -->
+  <g fill="#1E293B" opacity="0.45">
+    <circle cx="40" cy="40" r="1.2"/><circle cx="1160" cy="40" r="1.2"/>
+    <circle cx="40" cy="640" r="1.2"/><circle cx="1160" cy="640" r="1.2"/>
+  </g>
+
+  <!-- Header -->
+  <text x="44" y="54" class="title">XiaoJu Desk · 框架与能力边界总览</text>
+  <text x="44" y="78" class="subtitle">纯黑 #000000 OLED 旧手机桌面小终端  ·  实线为本仓库已开源的零依赖核心，虚线为预留 HTTP API 的进阶私有/自定义扩展</text>
+
+  <!-- Legend Pills (Top Right) -->
+  <rect x="854" y="36" width="144" height="28" rx="14" fill="#0B1E26" stroke="#29E3FF" stroke-width="1"/>
+  <circle cx="872" cy="50" r="4" fill="#29E3FF"/>
+  <text x="884" y="54" class="badge-text" fill="#E0F7FA">已开源 · 开箱即用</text>
+
+  <rect x="1012" y="36" width="144" height="28" rx="14" fill="#22160E" stroke="#FF8A3D" stroke-width="1" stroke-dasharray="4 3"/>
+  <circle cx="1030" cy="50" r="4" fill="#FF8A3D"/>
+  <text x="1042" y="54" class="badge-text" fill="#FFEDD5">预留接口 · 按需自接</text>
+
+  <!-- ===================================================================== -->
+  <!-- COLUMN 1: DISPLAY ENDPOINT (LEFT)                                      -->
+  <!-- ===================================================================== -->
+  <rect x="44" y="110" width="286" height="500" rx="14" class="panel-dev"/>
+  <text x="64" y="138" class="sec-title" fill="#34D399">01 · 显示终端层（旧手机）</text>
+  <text x="64" y="156" class="item-desc">任意闲置 Android / iOS · 浏览器 PWA 全屏</text>
+
+  <!-- Mock OLED Phone Visual -->
+  <rect x="64" y="174" width="246" height="114" rx="12" fill="#000000" stroke="#334155" stroke-width="2"/>
+  <!-- Glowing Cat Eyes -->
+  <rect x="122" y="204" width="42" height="52" rx="14" fill="#29E3FF"/>
+  <circle cx="146" cy="230" r="11" fill="#030C18"/>
+  <circle cx="141" cy="224" r="3.5" fill="#FFFFFF"/>
+  <rect x="210" y="204" width="42" height="52" rx="14" fill="#29E3FF"/>
+  <circle cx="234" cy="230" r="11" fill="#030C18"/>
+  <circle cx="229" cy="224" r="3.5" fill="#FFFFFF"/>
+  <text x="187" y="276" text-anchor="middle" class="mono" fill="#64748B">#000000 PURE OLED STANDBY</text>
+
+  <!-- UI Stage Cards -->
+  <rect x="64" y="304" width="246" height="62" rx="8" class="card"/>
+  <text x="78" y="326" class="item-title">发光猫眼待机 &amp; 一镜到底拉屏</text>
+  <text x="78" y="346" class="item-desc">防烧屏微漂移 · 按需前置追脸 · 点击拉出主屏</text>
+
+  <rect x="64" y="378" width="246" height="62" rx="8" class="card"/>
+  <text x="78" y="400" class="item-title">像素小猫营地 + RPG 监控面板</text>
+  <text x="78" y="420" class="item-desc">实时昼夜/雨撑伞/雪生火 · 摸猫爱心 · 双页翻屏</text>
+
+  <rect x="64" y="452" width="246" height="62" rx="8" class="card"/>
+  <text x="78" y="474" class="item-title">独立纯黑扩展舞台（UI 已内置）</text>
+  <text x="78" y="494" class="item-desc">音乐舞台(频谱+歌词) · 语音舞台 · 喝水提醒</text>
+
+  <rect x="64" y="526" width="246" height="64" rx="8" class="card"/>
+  <text x="78" y="548" class="item-title">随身控制台 /mobile</text>
+  <text x="78" y="568" class="item-desc">主力手机访问局域网 /mobile 远程发指令</text>
+
+  <!-- ===================================================================== -->
+  <!-- COLUMN 2: OPEN-SOURCE CORE SERVER (CENTER)                             -->
+  <!-- ===================================================================== -->
+  <rect x="386" y="110" width="388" height="500" rx="14" class="panel-oss"/>
+  <text x="406" y="138" class="sec-title" fill="#29E3FF">02 · 开源核心服务（app.py · 零依赖）</text>
+  <text x="406" y="156" class="item-desc">Python 3.9+ 标准库单文件 · 支持直接运行或 Docker 一键启动</text>
+
+  <!-- Core Modules -->
+  <rect x="406" y="176" width="348" height="72" rx="8" class="card"/>
+  <text x="422" y="198" class="item-title">HTML5 Canvas 渲染引擎 + PWA 资源</text>
+  <text x="422" y="218" class="item-desc">自动横屏适配 · Service Worker · URL 快捷预览参数</text>
+  <text x="422" y="236" class="mono" fill="#29E3FF">?weather=rain | ?demo=music | ?demo=hydrate | ?demo=voice</text>
+
+  <rect x="406" y="262" width="348" height="72" rx="8" class="card"/>
+  <text x="422" y="284" class="item-title">跨平台本机监控 + 天气与服务探针</text>
+  <text x="422" y="304" class="item-desc">自动采集 macOS / Linux / Windows 的 CPU · 内存 · 磁盘 · 延迟</text>
+  <text x="422" y="322" class="mono" fill="#34D399">config.json 驱动 · 支持选配 Proxmox VE 与自定义服务</text>
+
+  <rect x="406" y="348" width="348" height="70" rx="8" class="card"/>
+  <text x="422" y="370" class="item-title">内置基础守护能力</text>
+  <text x="422" y="390" class="item-desc">网页端 60 分钟久坐喝水计时 · 启动自动打印局域网 Phone URL</text>
+  <text x="422" y="408" class="mono" fill="#94A3B8">零第三方 pip 依赖 · 无个人 IP / Token 残留</text>
+
+  <!-- Standard HTTP API Gateway Box -->
+  <rect x="406" y="432" width="348" height="158" rx="10" fill="#0B1622" stroke="#29E3FF" stroke-width="1.2"/>
+  <text x="422" y="456" class="sec-title" fill="#E0F7FA">标准 HTTP 状态解耦接口（供外部生态接入）</text>
+  <text x="422" y="480" class="mono" fill="#38BDF8">GET  /api/status        → 主机 / 网络 / 天气 / 服务聚合</text>
+  <text x="422" y="502" class="mono" fill="#FF8A3D">POST /api/voice_state   → 驱动纯黑小橘子语音舞台与字幕</text>
+  <text x="422" y="524" class="mono" fill="#FF8A3D">POST /api/music_state   → 驱动专辑封面 / 滚动歌词 / 频谱</text>
+  <text x="422" y="546" class="mono" fill="#FF8A3D">POST /api/presence      → 注入真实键鼠在座 / 离座黑屏信号</text>
+  <text x="422" y="568" class="mono" fill="#FF8A3D">GET  /api/music_cmd/next → 拉取手机触控切歌 / 暂停指令</text>
+
+  <!-- ===================================================================== -->
+  <!-- COLUMN 3: OPTIONAL PRIVATE / EXTENSIONS (RIGHT)                        -->
+  <!-- ===================================================================== -->
+  <rect x="830" y="110" width="326" height="500" rx="14" class="panel-ext"/>
+  <text x="850" y="138" class="sec-title" fill="#FF8A3D">03 · 进阶扩展层（未打包进本仓库）</text>
+  <text x="850" y="156" class="item-desc">强绑定个人环境/大体积模型 · 按 API 协议自行接入</text>
+
+  <!-- Ext 1: Voice -->
+  <rect x="850" y="176" width="286" height="122" rx="8" class="card-ext"/>
+  <text x="866" y="198" class="item-title" fill="#FDBA74">免手触 AI 语音伴侣（独立进程）</text>
+  <text x="866" y="218" class="item-desc">• 本地唤醒词（sherpa-onnx）+ 本地转写（SenseVoice）</text>
+  <text x="866" y="236" class="item-desc">• 接入个人大模型 API + Function Calling + TTS 播报</text>
+  <text x="866" y="254" class="item-desc">• 含数百 MB 语音模型与个人私有工具，未随仓库分发</text>
+  <text x="866" y="278" class="mono" fill="#FF8A3D">→ POST /api/voice_state</text>
+
+  <!-- Ext 2: Music -->
+  <rect x="850" y="312" width="286" height="122" rx="8" class="card-ext"/>
+  <text x="866" y="334" class="item-title" fill="#FDBA74">私有音乐曲库与媒体联动</text>
+  <text x="866" y="354" class="item-desc">• Navidrome / Subsonic 私有无损曲库拉取与歌词同步</text>
+  <text x="866" y="372" class="item-desc">• 语音对话时自动暂停音乐、播报结束后无缝续播</text>
+  <text x="866" y="390" class="item-desc">• 也可自行对接本机 Apple Music / Spotify / 网易云</text>
+  <text x="866" y="414" class="mono" fill="#FF8A3D">→ POST /api/music_state &amp; /api/music_cover</text>
+
+  <!-- Ext 3: Bridge & Private Homelab -->
+  <rect x="850" y="448" width="286" height="142" rx="8" class="card-ext"/>
+  <text x="866" y="470" class="item-title" fill="#FDBA74">双机音频桥接 &amp; 私有内网深度集成</text>
+  <text x="866" y="490" class="item-desc">• scrcpy + ffmpeg + BlackHole / VB-CABLE 跨机共享麦</text>
+  <text x="866" y="508" class="item-desc">• Mac / Windows 键鼠在座融合 &amp; 离座 10 分钟全黑休眠</text>
+  <text x="866" y="526" class="item-desc">• Jellyfin DB / Home Assistant / Obsidian 私人库联动</text>
+  <text x="866" y="544" class="item-desc">• 强绑定个人硬件拓扑与内网安全边界，不纳入开源</text>
+  <text x="866" y="570" class="mono" fill="#FF8A3D">→ POST /api/presence &amp; config.json</text>
+
+  <!-- Arrows between columns -->
+  <!-- Col 2 -> Col 1 (LAN HTTP / Web UI) -->
+  <line x1="386" y1="250" x2="334" y2="250" stroke="#34D399" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="360" y="241" text-anchor="middle" class="mono" fill="#34D399">HTTP</text>
+  <line x1="330" y1="350" x2="382" y2="350" stroke="#29E3FF" stroke-width="2" marker-end="url(#arrow-cyan)"/>
+  <text x="356" y="341" text-anchor="middle" class="mono" fill="#29E3FF">触控</text>
+
+  <!-- Col 3 -> Col 2 (Extensions Push to HTTP API) -->
+  <line x1="830" y1="240" x2="778" y2="480" stroke="#FF8A3D" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-amber)"/>
+  <line x1="830" y1="380" x2="778" y2="515" stroke="#FF8A3D" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-amber)"/>
+  <line x1="830" y1="530" x2="778" y2="545" stroke="#FF8A3D" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-amber)"/>
+
+  <!-- Footer -->
+  <text x="44" y="646" class="subtitle">XiaoJu Desk Open-Source Architecture  ·  github.com/fang-unknown/xiaoju-desk</text>
+  <text x="1156" y="646" text-anchor="end" class="mono" fill="#64748B">MIT LICENSE · ZERO EXTERNAL DEPS</text>
+</svg>
