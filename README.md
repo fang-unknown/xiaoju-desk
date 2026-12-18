@@ -157,4 +157,8 @@ python3 extensions/music_bridge.py
 
 ## License
 
-MIT License
+本项目自本次协议变更起采用 **GNU Affero General Public License v3.0 (AGPLv3)** 开源协议，完整条款见 [LICENSE](./LICENSE)。
+
+- **二次开发要求**：基于本项目修改并对外分发（包括以网络服务形式对外提供）的衍生作品，须同样以 AGPLv3 协议公开完整源代码。
+- **历史版本说明**：协议变更前已按 MIT 协议发布的早期提交不溯及收回；自本次提交起的所有新代码与更新均适用 AGPLv3。
+- **名称与形象声明**：`XiaoJu Desk`、`小橘子` 名称、图标及原创像素猫视觉形象仅用于本项目标识，未经许可请勿用于二次分发或商业宣传，二开项目请更换名称与图标。
